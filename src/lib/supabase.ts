@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import config from '../../supabase/public-config.json'
-import type { SetRow } from './workout'
+import type { Sex } from './strength'
+import type { SetRow, Unit } from './workout'
 
 /** Public project URL and publishable key; privacy comes from the row level security rules in supabase/schema.sql. */
 export const supabase = createClient(config.url, config.publishableKey, {
@@ -11,7 +12,15 @@ export interface Profile {
   id: string
   display_name: string
   avatar_emoji: string
+  bodyweight: number | null
+  bodyweight_unit: Unit
+  sex: Sex | null
 }
+
+/** Yourself and everyone who shares a group with you. */
+export type CrewMember = Profile
+
+export const PROFILE_FIELDS = 'id, display_name, avatar_emoji, bodyweight, bodyweight_unit, sex'
 
 export interface Group {
   id: string

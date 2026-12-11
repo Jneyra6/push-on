@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { friendlyError, supabase, type FeedWorkout, type Group, type Profile as ProfileRow } from '../lib/supabase'
-import { dayStreak, workoutsThisWeek } from '../lib/workout'
+import type { Sex } from '../lib/strength'
+import { dayStreak, workoutsThisWeek, type Unit } from '../lib/workout'
 import { WorkoutCard } from './Feed'
 
 const EMOJIS = ['💪', '🏋️', '🔥', '🏃', '🚴', '🧘', '🥊', '⚡', '🦍', '🐻', '🦁', '🌟']
@@ -14,15 +15,28 @@ export function Profile({ profile, groups, myWorkouts, onChanged, onAddGroup }: 
 }) {
   const [name, setName] = useState(profile.display_name)
   const [emoji, setEmoji] = useState(profile.avatar_emoji)
+  const [bodyweight, setBodyweight] = useState(profile.bodyweight?.toString() ?? '')
+  const [bwUnit, setBwUnit] = useState<Unit>(profile.bodyweight_unit ?? 'lb')
+  const [sex, setSex] = useState<Sex | ''>(profile.sex ?? '')
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const dates = myWorkouts.map((w) => new Date(w.performed_at))
   const changed = name.trim() !== profile.display_name || emoji !== profile.avatar_emoji
+    || bodyweight !== (profile.bodyweight?.toString() ?? '') || bwUnit !== (profile.bodyweight_unit ?? 'lb')
+    || sex !== (profile.sex ?? '')
 
   async function saveProfile() {
     setError(null)
-    const { error } = await supabase.from('profiles')
-      .update({ display_name: name.trim() || 'New lifter', avatar_emoji: emoji }).eq('id', profile.id)
+    const bw = bodyweight.trim() === '' ? null : Number(bodyweight)
+    const min = bwUnit === 'kg' ? 25 : 50
+    const max = bwUnit === 'kg' ? 320 : 700
+    if (bw != null && (!Number.isFinite(bw) || bw < min || bw > max)) {
+      return setError(`Bodyweight should be between ${min} and ${max} ${bwUnit}.`)
+    }
+    const { error } = await supabase.from('profiles').update({
+      display_name: name.trim() || 'New lifter', avatar_emoji: emoji,
+      bodyweight: bw == null ? null : Math.round(bw * 10) / 10, bodyweight_unit: bwUnit, sex: sex || null,
+    }).eq('id', profile.id)
     if (error) return setError(friendlyError(error))
     setMessage('Saved!')
     onChanged()
@@ -79,6 +93,27 @@ export function Profile({ profile, groups, myWorkouts, onChanged, onAddGroup }: 
           Name
           <input value={name} maxLength={40} onChange={(e) => { setName(e.target.value); setMessage(null) }} />
         </label>
+        <div className="bw-row">
+          <label>
+            Bodyweight
+            <input inputMode="decimal" value={bodyweight} placeholder="e.g. 180"
+              onChange={(e) => { setBodyweight(e.target.value); setMessage(null) }} />
+          </label>
+          <div className="toggle" role="group" aria-label="Bodyweight unit">
+            {(['lb', 'kg'] as const).map((u) => (
+              <button key={u} className={bwUnit === u ? 'on' : ''} onClick={() => { setBwUnit(u); setMessage(null) }}>{u}</button>
+            ))}
+          </div>
+        </div>
+        <label>
+          Strength standards
+          <select value={sex} onChange={(e) => { setSex(e.target.value as Sex | ''); setMessage(null) }}>
+            <option value="">Prefer not to say (average)</option>
+            <option value="male">Men’s</option>
+            <option value="female">Women’s</option>
+          </select>
+        </label>
+        <p className="muted small">Used to score your lifts on the Body tab. Your groups can see these.</p>
         <button className="primary" disabled={!changed} onClick={saveProfile}>Save</button>
       </section>
 

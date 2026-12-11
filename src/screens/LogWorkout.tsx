@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { friendlyError, supabase } from '../lib/supabase'
+import { EXERCISE_NAMES } from '../lib/strength'
 import { draftToSetRows, type DraftExercise, type Unit } from '../lib/workout'
 
-const COMMON = ['Squat', 'Bench Press', 'Deadlift', 'Overhead Press', 'Barbell Row', 'Pull-up', 'Push-up',
-  'Lunge', 'Dumbbell Curl', 'Lat Pulldown', 'Leg Press', 'Plank', 'Run', 'Bike']
+// Exercises the Body tab can score come first; a few cardio/core moves are logged but not scored.
+const COMMON = [...EXERCISE_NAMES, 'Lunge', 'Plank', 'Run', 'Bike']
 
 let nextKey = 1
 const key = () => String(nextKey++)
