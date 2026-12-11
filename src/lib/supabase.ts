@@ -1,0 +1,43 @@
+import { createClient } from '@supabase/supabase-js'
+import config from '../../supabase/public-config.json'
+import type { SetRow } from './workout'
+
+/** Public project URL and publishable key; privacy comes from the row level security rules in supabase/schema.sql. */
+export const supabase = createClient(config.url, config.publishableKey, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+})
+
+export interface Profile {
+  id: string
+  display_name: string
+  avatar_emoji: string
+}
+
+export interface Group {
+  id: string
+  name: string
+  invite_code: string
+  created_by: string
+}
+
+export interface FeedWorkout {
+  id: string
+  user_id: string
+  title: string
+  performed_at: string
+  notes: string | null
+  profiles: Pick<Profile, 'display_name' | 'avatar_emoji'> | null
+  workout_sets: SetRow[]
+}
+
+/** Turn Supabase/Postgres errors into something a family member can act on. */
+export function friendlyError(err: unknown): string {
+  const msg = err && typeof err === 'object' && 'message' in err ? String((err as { message: unknown }).message) : String(err)
+  if (/invalid login credentials/i.test(msg)) return 'That email and password don’t match. Try again?'
+  if (/email not confirmed/i.test(msg)) return 'Check your email and tap the confirmation link first.'
+  if (/user already registered/i.test(msg)) return 'That email already has an account. Try signing in.'
+  if (/password should be at least/i.test(msg)) return 'Use a password with at least 6 characters.'
+  if (/rate limit|too many/i.test(msg)) return 'Too many tries. Wait a minute and try again.'
+  if (/failed to fetch|network/i.test(msg)) return 'Can’t reach the server. Check your internet connection.'
+  return msg
+}
