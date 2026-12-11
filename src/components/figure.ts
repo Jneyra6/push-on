@@ -28,8 +28,9 @@ Q 194 245 192 239 L 187 226 C 185 215 184 203 181 190 C 178 175 174 162 171 149 
 C 160 95 151 86 138 83 C 128 80 118 77 110 73 L 109 67 C 111 64 115 61 118 55 C 121 50 122 44 122 37
 C 122 22 114 12 100 12 Z`
 
-// Both pecs as one outline; drawn three times, banded into upper, middle and lower chest.
-const CHEST = 'M 66 92 C 75 89 87 93 100 97 C 113 93 125 89 134 92 C 136 99 139 106 143 114 Q 146 121 143 125 C 137 132 127 136 116 134 C 108 133 103 127 100 120 C 97 127 92 133 84 134 C 73 136 63 132 57 125 Q 54 121 57 114 C 61 106 64 99 66 92 Z'
+// Left and right pecs, each drawn three times and banded into upper, middle and lower chest.
+const CHEST_L = 'M 66 92 C 75 89 87 93 97 97 L 98 118 C 97 127 92 133 84 134 C 73 136 63 132 57 125 Q 54 121 57 114 C 61 106 64 99 66 92 Z'
+const CHEST_R = 'M 134 92 C 125 89 113 93 103 97 L 102 118 C 103 127 108 133 116 134 C 127 136 137 132 143 125 Q 146 121 143 114 C 139 106 136 99 134 92 Z'
 
 export const FRONT: MusclePath[] = [
   // Trapezius: front neck slopes
@@ -39,9 +40,12 @@ export const FRONT: MusclePath[] = [
   { muscle: 'shoulders', d: 'M 59 89 C 49 89 41 98 39 109 C 36 119 36 128 39 134 C 44 130 49 123 53 116 C 57 109 62 101 63 94 Q 63 90 59 89 Z' },
   { muscle: 'shoulders', d: 'M 141 89 C 151 89 159 98 161 109 C 164 119 164 128 161 134 C 156 130 151 123 147 116 C 143 109 138 101 137 94 Q 137 90 141 89 Z' },
   // Chest: upper (incline), middle (flat) and lower (decline, dips)
-  { muscle: 'chest', section: 'upper_chest', clip: [86, 105.5], d: CHEST },
-  { muscle: 'chest', section: 'mid_chest', clip: [107.5, 120.5], d: CHEST },
-  { muscle: 'chest', section: 'lower_chest', clip: [122.5, 140], d: CHEST },
+  { muscle: 'chest', section: 'upper_chest', clip: [86, 105.5], d: CHEST_L },
+  { muscle: 'chest', section: 'mid_chest', clip: [107.5, 120.5], d: CHEST_L },
+  { muscle: 'chest', section: 'lower_chest', clip: [122.5, 140], d: CHEST_L },
+  { muscle: 'chest', section: 'upper_chest', clip: [86, 105.5], d: CHEST_R },
+  { muscle: 'chest', section: 'mid_chest', clip: [107.5, 120.5], d: CHEST_R },
+  { muscle: 'chest', section: 'lower_chest', clip: [122.5, 140], d: CHEST_R },
   // Biceps
   { muscle: 'biceps', d: 'M 54 123 C 48 130 41 138 38 148 C 35 158 34 168 38 173 C 42 177 48 171 52 162 C 57 151 59 139 57 131 Q 56 126 54 123 Z' },
   { muscle: 'biceps', d: 'M 146 123 C 152 130 159 138 162 148 C 165 158 166 168 162 173 C 158 177 152 171 148 162 C 143 151 141 139 143 131 Q 144 126 146 123 Z' },
