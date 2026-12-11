@@ -127,3 +127,12 @@ export function friendlyDay(date: Date, today: Date = new Date()): string {
   if (diff > 1 && diff < 7) return d.toLocaleDateString(undefined, { weekday: 'short' })
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }
+
+/** Short "how long ago" label for feed cards: "Just now", "5m ago", "3h ago", "Yesterday", "Mon", "Dec 4". */
+export function timeAgo(date: Date, now: Date = new Date()): string {
+  const minutes = Math.floor((now.getTime() - date.getTime()) / 60_000)
+  if (minutes < 1) return 'Just now'
+  if (minutes < 60) return `${minutes}m ago`
+  if (minutes < 12 * 60) return `${Math.floor(minutes / 60)}h ago`
+  return friendlyDay(date, now)
+}

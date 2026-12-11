@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  dayStreak, draftToSetRows, friendlyDay, groupSets, summarizeSets, totalVolume, workoutsThisWeek,
+  dayStreak, draftToSetRows, friendlyDay, groupSets, summarizeSets, timeAgo, totalVolume, workoutsThisWeek,
   type SetRow,
 } from './workout'
 
@@ -99,5 +99,17 @@ describe('friendlyDay', () => {
   it('says Today and Yesterday', () => {
     expect(friendlyDay(d('2026-12-10'), today)).toBe('Today')
     expect(friendlyDay(d('2026-12-09'), today)).toBe('Yesterday')
+  })
+})
+
+describe('timeAgo', () => {
+  const now = new Date(2026, 11, 11, 18, 0)
+  it('says just now, minutes and hours', () => {
+    expect(timeAgo(new Date(2026, 11, 11, 17, 59, 40), now)).toBe('Just now')
+    expect(timeAgo(new Date(2026, 11, 11, 17, 35), now)).toBe('25m ago')
+    expect(timeAgo(new Date(2026, 11, 11, 15, 0), now)).toBe('3h ago')
+  })
+  it('falls back to the day for older workouts', () => {
+    expect(timeAgo(new Date(2026, 11, 10, 9, 0), now)).toBe('Yesterday')
   })
 })

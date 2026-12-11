@@ -9,9 +9,13 @@ import { Body } from './screens/Body'
 import { Feed } from './screens/Feed'
 import { GroupSetup } from './screens/GroupSetup'
 import { LogWorkout } from './screens/LogWorkout'
+import { History } from './screens/History'
 import { Profile } from './screens/Profile'
+import { BodyIcon, FeedIcon, LogIcon, Logo, MeIcon, PlusIcon } from './components/Icons'
+import { Avatar } from './components/ui'
+import { strengthProfile, toKg, workoutScore, type Sex, type StrengthProfile } from './lib/strength'
 
-type Tab = 'body' | 'feed' | 'log' | 'me'
+type Tab = 'body' | 'feed' | 'new' | 'log' | 'me'
 
 const WORKOUT_FIELDS =
   'id, user_id, title, performed_at, notes, profiles(display_name, avatar_emoji), workout_sets(exercise, set_number, reps, weight, unit)'
@@ -42,7 +46,6 @@ async function loadAllSets() {
 }
 
 function SignedIn({ userId }: { userId: string }) {
-  const [tab, setTab] = useState<Tab>('body')
   const [crew, setCrew] = useState<CrewMember[] | null>(null)
   const [groups, setGroups] = useState<Group[] | null>(null)
   const [feed, setFeed] = useState<FeedWorkout[]>([])
@@ -106,30 +109,91 @@ function SignedIn({ userId }: { userId: string }) {
       />
     )
   }
+  return (
+    <AppShell userId={userId} crew={crew!} groups={groups} feed={feed} mine={mine} setsByUser={setsByUser}
+      loading={loading} error={error} onReload={load} onAddGroup={() => setAddingGroup(true)} />
+  )
+}
+
+/** Everything you see once signed in. Takes plain data, so the local demo can show it too. */
+export function AppShell({ userId, crew, groups, feed, mine, setsByUser, loading, error, onReload, onAddGroup }: {
+  userId: string
+  crew: CrewMember[]
+  groups: Group[]
+  feed: FeedWorkout[]
+  mine: FeedWorkout[]
+  setsByUser: Map<string, SetRow[]>
+  loading: boolean
+  error: string | null
+  onReload: () => void
+  onAddGroup: () => void
+}) {
+  const [tab, setTab] = useState<Tab>('body')
+  const [editProfile, setEditProfile] = useState(false)
+  const profile = crew.find((c) => c.id === userId)!
+
+  // Everyone's bodyweight, standards and strength profile, for levels across the app.
+  const people = useMemo(() => {
+    const map = new Map<string, { bwKg: number | null; sex: Sex | null }>()
+    for (const m of crew) map.set(m.id, { bwKg: m.bodyweight ? toKg(m.bodyweight, m.bodyweight_unit) : null, sex: m.sex })
+    return map
+  }, [crew])
+  const profiles = useMemo(() => {
+    const map = new Map<string, StrengthProfile>()
+    for (const m of crew) {
+      const p = people.get(m.id)!
+      map.set(m.id, strengthProfile(setsByUser.get(m.id) ?? [], p.bwKg, p.sex))
+    }
+    return map
+  }, [crew, people, setsByUser])
+  const scoreWorkout = useCallback((w: FeedWorkout) => {
+    const p = people.get(w.user_id)
+    return p ? workoutScore(w.workout_sets, p.bwKg, p.sex) : 0
+  }, [people])
+  const overallFor = useCallback((id: string) => profiles.get(id)?.overall ?? 0, [profiles])
+
+  const go = (t: Tab) => { setTab(t); setEditProfile(false); window.scrollTo(0, 0) }
+  const me = people.get(userId)!
 
   return (
     <div className="app">
       <header className="topbar">
-        <img src="./icon.svg" alt="" width={28} height={28} />
-        <span>Push On</span>
-        <span className="hello">{profile.avatar_emoji} {profile.display_name}</span>
+        <Logo size={26} />
+        <span className="wordmark">Push On</span>
+        <button className="topbar-me" aria-label="Me" onClick={() => go('me')}>
+          <Avatar emoji={profile.avatar_emoji} size={34} />
+        </button>
       </header>
 
       {tab === 'body' && (
-        <Body crew={crew!} setsByUser={setsByUser} myId={userId} onAddBodyweight={() => setTab('me')} />
+        <Body crew={crew} profiles={profiles} myId={userId}
+          onAddBodyweight={() => { go('me'); setEditProfile(true) }} />
       )}
-      {tab === 'feed' && <Feed workouts={feed} loading={loading} error={error} onRefresh={load} myId={userId} />}
-      {tab === 'log' && <LogWorkout userId={userId} onSaved={() => { setTab('body'); load() }} />}
+      {tab === 'feed' && (
+        <Feed workouts={feed} loading={loading} error={error} onRefresh={onReload} myId={userId}
+          overallFor={overallFor} scoreWorkout={scoreWorkout} />
+      )}
+      {tab === 'new' && (
+        <LogWorkout userId={userId} bodyweightKg={me.bwKg} sex={me.sex}
+          onSaved={() => { go('body'); onReload() }} onCancel={() => go('body')} />
+      )}
+      {tab === 'log' && (
+        <History workouts={mine} scoreWorkout={scoreWorkout} onChanged={onReload} onLogNew={() => go('new')} />
+      )}
       {tab === 'me' && (
-        <Profile profile={profile} groups={groups} myWorkouts={mine} onChanged={load}
-          onAddGroup={() => setAddingGroup(true)} />
+        <Profile key={editProfile ? 'edit' : 'view'} startEditing={editProfile} profile={profile} groups={groups}
+          myWorkouts={mine} scoreWorkout={scoreWorkout} onChanged={onReload} onAddGroup={onAddGroup}
+          onViewAll={() => go('log')} />
       )}
 
-      <nav className="tabs">
-        <button className={tab === 'body' ? 'on' : ''} onClick={() => setTab('body')}><span>💪</span>Body</button>
-        <button className={tab === 'feed' ? 'on' : ''} onClick={() => setTab('feed')}><span>🏠</span>Feed</button>
-        <button className={`log ${tab === 'log' ? 'on' : ''}`} onClick={() => setTab('log')}><span>＋</span>Log</button>
-        <button className={tab === 'me' ? 'on' : ''} onClick={() => setTab('me')}><span>👤</span>Me</button>
+      <nav className="tabs" aria-label="Main">
+        <button className={tab === 'body' ? 'on' : ''} onClick={() => go('body')}><BodyIcon />Body</button>
+        <button className={tab === 'feed' ? 'on' : ''} onClick={() => go('feed')}><FeedIcon />Feed</button>
+        <button className={`new${tab === 'new' ? ' on' : ''}`} aria-label="Log a workout" onClick={() => go('new')}>
+          <span><PlusIcon size={26} /></span>
+        </button>
+        <button className={tab === 'log' ? 'on' : ''} onClick={() => go('log')}><LogIcon />Log</button>
+        <button className={tab === 'me' ? 'on' : ''} onClick={() => go('me')}><MeIcon />Me</button>
       </nav>
     </div>
   )

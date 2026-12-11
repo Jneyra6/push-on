@@ -1,64 +1,68 @@
 import { useMemo, useState } from 'react'
-import { BodyMap } from '../components/BodyMap'
+import { BodyMap, type Point, type View } from '../components/BodyMap'
+import { ChartIcon, CloseIcon, CrownIcon, DumbbellIcon, TrophyIcon } from '../components/Icons'
+import { Avatar, LevelPill, ScoreBar } from '../components/ui'
 import type { CrewMember } from '../lib/supabase'
 import {
-  crewPlace, levelFor, LEVELS, MUSCLE_LABEL, MUSCLES, strengthProfile, toKg, type Muscle, type StrengthProfile,
+  crewPlace, levelFor, LEVELS, MUSCLE_LABEL, MUSCLES, type Muscle, type StrengthProfile,
 } from '../lib/strength'
 import { formatWeight, type SetRow } from '../lib/workout'
 
-export function Body({ crew, setsByUser, myId, onAddBodyweight }: {
+// Where the floating muscle card sits over the map (fractions of the map's width and height).
+const CARD_TOP = 0.08
+const CARD_WIDTH = 0.47
+
+export function Body({ crew, profiles, myId, onAddBodyweight }: {
   crew: CrewMember[]
-  setsByUser: Map<string, SetRow[]>
+  profiles: Map<string, StrengthProfile>
   myId: string
   onAddBodyweight: () => void
 }) {
   const [personId, setPersonId] = useState(myId)
-  const [selected, setSelected] = useState<Muscle | null>(null)
-
-  // Everyone's strength profile, so we can place people against each other.
-  const profiles = useMemo(() => {
-    const map = new Map<string, StrengthProfile>()
-    for (const m of crew) {
-      const bw = m.bodyweight ? toKg(m.bodyweight, m.bodyweight_unit) : null
-      map.set(m.id, strengthProfile(setsByUser.get(m.id) ?? [], bw, m.sex))
-    }
-    return map
-  }, [crew, setsByUser])
+  const [selected, setSelected] = useState<{ muscle: Muscle; view: View; at: Point } | null>(null)
+  const [showAll, setShowAll] = useState(false)
+  const all = useMemo(() => [...profiles.values()], [profiles])
 
   const person = crew.find((m) => m.id === personId) ?? crew.find((m) => m.id === myId)
   if (!person) return null
   const profile = profiles.get(person.id)!
   const isMe = person.id === myId
-  const all = [...profiles.values()]
   const overallLevel = levelFor(profile.overall)
   const overallPlace = crewPlace(profile.overall, all.map((p) => p.overall))
-  const sel = selected ? profile.muscles[selected] : null
+  const sel = selected ? profile.muscles[selected.muscle] : null
+  // Put the card over the other figure, so the tapped one stays visible.
+  const cardSide = selected?.view === 'back' ? 'left' : 'right'
+  const pointerTo = { x: 400 * (cardSide === 'right' ? 1 - CARD_WIDTH : CARD_WIDTH), y: 422 * CARD_TOP + 22 }
+  const ranked = [...MUSCLES].sort((a, b) => profile.muscles[b].score - profile.muscles[a].score)
 
   return (
     <main className="page">
+      <section className="card hero" style={{ borderColor: `${overallLevel.color}66` }}>
+        <span className="shield" style={{ background: overallLevel.color }}><CrownIcon size={22} /></span>
+        <div className="hero-level">
+          <div className="hero-name" style={{ color: overallLevel.color }}>{overallLevel.name}</div>
+          <div className="hero-score"><strong className="num">{Math.round(profile.overall)}</strong> / 100</div>
+        </div>
+        <div className="hero-place">
+          <div className="muted small">{isMe ? 'Crew place' : `${person.display_name}’s place`}</div>
+          {overallPlace.place > 0 && overallPlace.of > 1
+            ? <div className="hero-rank num">#{overallPlace.place} <span>of {overallPlace.of}</span></div>
+            : <div className="hero-rank muted">–</div>}
+        </div>
+      </section>
+
       {crew.length > 1 && (
-        <div className="people" role="tablist" aria-label="Whose body">
+        <div className="people card" role="tablist" aria-label="Whose body">
           {crew.map((m) => (
             <button key={m.id} role="tab" aria-selected={m.id === person.id}
-              className={m.id === person.id ? 'on' : ''} onClick={() => { setPersonId(m.id); setSelected(null) }}>
-              {m.avatar_emoji} {m.id === myId ? 'You' : m.display_name}
+              className={m.id === person.id ? 'on' : ''}
+              onClick={() => { setPersonId(m.id); setSelected(null) }}>
+              <Avatar emoji={m.avatar_emoji} size={42} ring={m.id === person.id ? '#facc15' : undefined} />
+              <span>{m.id === myId ? 'You' : m.display_name}</span>
             </button>
           ))}
         </div>
       )}
-
-      <section className="card overall" style={{ borderColor: overallLevel.color }}>
-        <div>
-          <div className="muted">{isMe ? 'Your' : `${person.display_name}’s`} level</div>
-          <div className="level-name" style={{ color: overallLevel.color }}>{overallLevel.name}</div>
-        </div>
-        <div className="overall-score">
-          <strong>{Math.round(profile.overall)}</strong><span>/100</span>
-          {overallPlace.place > 0 && overallPlace.of > 1 && (
-            <div className="muted">#{overallPlace.place} of {overallPlace.of} in crew</div>
-          )}
-        </div>
-      </section>
 
       {!person.bodyweight && (
         <div className="card notice">
@@ -73,61 +77,81 @@ export function Body({ crew, setsByUser, myId, onAddBodyweight }: {
         </div>
       )}
 
-      <BodyMap
-        selected={selected}
-        onSelect={(m) => setSelected(m === selected ? null : m)}
-        colorFor={(m) => levelFor(profile.muscles[m].score).color}
-      />
-
-      {selected && sel ? (
-        <section className="card muscle-detail">
-          <div className="row between">
-            <h3>{MUSCLE_LABEL[selected]}</h3>
-            <span className="pill" style={{ background: levelFor(sel.score).color }}>{levelFor(sel.score).name}</span>
-          </div>
-          <Bar score={sel.score} />
-          {sel.from ? (
-            <p className="muted">
-              From {sel.from.exercise}: {sel.from.set.reps} × {sel.from.set.weight ? `${formatWeight(sel.from.set.weight)} ${sel.from.set.unit}` : 'bodyweight'}
-            </p>
-          ) : (
-            <p className="muted">No scored lifts for this muscle yet.</p>
-          )}
-          <CrewLine place={crewPlace(sel.score, all.map((p) => p.muscles[selected].score))} />
-        </section>
-      ) : (
-        <p className="muted center">Tap a muscle to see its level.</p>
-      )}
-
-      <div className="legend">
-        {LEVELS.map((l) => <span key={l.name}><i style={{ background: l.color }} />{l.name}</span>)}
+      <div className="map-wrap" onClick={() => setSelected(null)}>
+        <BodyMap
+          selected={selected?.muscle ?? null}
+          onSelect={(muscle, view, at) =>
+            setSelected(selected?.muscle === muscle && selected.view === view ? null : { muscle, view, at })}
+          colorFor={(m) => levelFor(profile.muscles[m].score).color}
+          pointer={selected ? { from: selected.at, to: pointerTo } : null}
+        />
+        {selected && sel && (
+          <section className="muscle-card" onClick={(e) => e.stopPropagation()}
+            style={{ top: `${CARD_TOP * 100}%`, width: `${CARD_WIDTH * 100}%`, [cardSide]: 0 }}>
+            <button className="card-close" aria-label="Close" onClick={() => setSelected(null)}>
+              <CloseIcon size={16} />
+            </button>
+            <h3>{MUSCLE_LABEL[selected.muscle]}</h3>
+            <div className="level-word" style={{ color: levelFor(sel.score).color }}>{levelFor(sel.score).name}</div>
+            <ScoreBar score={sel.score} />
+            <div className="small"><strong className="num">{Math.round(sel.score)}</strong> <span className="muted">/ 100</span></div>
+            <hr />
+            {sel.from ? (
+              <div className="card-line">
+                <DumbbellIcon size={18} />
+                <div>
+                  <strong>{sel.from.exercise}</strong>
+                  <div className="muted small">{liftText(sel.from.set)}</div>
+                </div>
+              </div>
+            ) : <p className="muted small">No scored lifts yet.</p>}
+            <CrewLine place={crewPlace(sel.score, all.map((p) => p.muscles[selected.muscle].score))} />
+          </section>
+        )}
       </div>
 
+      <div className="legend" aria-label="Levels">
+        {LEVELS.map((l) => <span key={l.name}><i style={{ background: l.color }} />{l.name}</span>)}
+      </div>
+      {!selected && <p className="muted center small">Tap a muscle to see its level.</p>}
+
       <section className="card">
-        <h3>All muscles</h3>
+        <div className="section-head">
+          <h3><ChartIcon size={18} className="accent" /> Muscle breakdown</h3>
+          <button className="link" onClick={() => setShowAll((v) => !v)}>{showAll ? 'Show less' : 'View all →'}</button>
+        </div>
         <ul className="muscle-list">
-          {[...MUSCLES].sort((a, b) => profile.muscles[b].score - profile.muscles[a].score).map((m) => (
-            <li key={m}>
-              <button onClick={() => setSelected(m)}>
-                <span>{MUSCLE_LABEL[m]}</span>
-                <Bar score={profile.muscles[m].score} />
-              </button>
-            </li>
-          ))}
+          {(showAll ? ranked : ranked.slice(0, 6)).map((m) => {
+            const s = profile.muscles[m].score
+            return (
+              <li key={m}>
+                <span className="muscle-name">{MUSCLE_LABEL[m]}</span>
+                <ScoreBar score={s} />
+                <span className="muscle-score">
+                  <span><strong className="num">{Math.round(s)}</strong><span className="muted"> / 100</span></span>
+                  <em style={{ color: levelFor(s).color }}>{levelFor(s).name}</em>
+                </span>
+              </li>
+            )
+          })}
         </ul>
       </section>
 
       {profile.exercises.length > 0 && (
         <section className="card">
-          <h3>Best lifts</h3>
-          <ul className="exercises">
-            {profile.exercises.slice(0, 8).map((e) => (
-              <li key={e.exercise}>
-                <span>{e.exercise}</span>
-                <span style={{ color: levelFor(e.score).color }}>{levelFor(e.score).name} · {Math.round(e.score)}</span>
-              </li>
+          <h3><TrophyIcon size={18} className="gold" /> Best lifts</h3>
+          <div className="best-lifts">
+            {profile.exercises.slice(0, 3).map((e) => (
+              <div key={e.exercise}>
+                <span className="muted small">{e.exercise}</span>
+                <strong className="num">
+                  {e.set.weight ? `${formatWeight(e.set.weight)} ${e.set.unit}` : `${e.set.reps} reps`}
+                </strong>
+                <span className="muted small">{e.set.weight ? `× ${e.set.reps}` : 'bodyweight'}</span>
+                <LevelPill score={e.score} small />
+              </div>
             ))}
-          </ul>
+          </div>
         </section>
       )}
 
@@ -141,18 +165,23 @@ export function Body({ crew, setsByUser, myId, onAddBodyweight }: {
   )
 }
 
-function Bar({ score }: { score: number }) {
-  const level = levelFor(score)
-  return (
-    <span className="bar" aria-label={`${Math.round(score)} out of 100`}>
-      <span style={{ width: `${Math.max(score, score > 0 ? 3 : 0)}%`, background: level.color }} />
-      <em>{Math.round(score)}</em>
-    </span>
-  )
+function liftText(set: SetRow) {
+  return set.weight ? `${set.reps} × ${formatWeight(set.weight)} ${set.unit}` : `${set.reps} reps (bodyweight)`
 }
 
 function CrewLine({ place }: { place: { place: number; of: number } }) {
   if (place.of < 2) return null
-  if (place.place === 0) return <p className="muted">Not ranked in the crew yet.</p>
-  return <p>{place.place === 1 ? '👑 ' : ''}#{place.place} of {place.of} in your crew</p>
+  return (
+    <>
+      <hr />
+      <div className="card-line">
+        {place.place === 1 ? <CrownIcon size={18} className="gold" /> : <span className="rank-dot">#</span>}
+        <div>
+          {place.place === 0
+            ? <span className="muted small">Not ranked yet</span>
+            : <><strong>#{place.place} of {place.of}</strong><div className="muted small">in crew</div></>}
+        </div>
+      </div>
+    </>
+  )
 }

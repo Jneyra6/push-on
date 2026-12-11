@@ -228,13 +228,14 @@ export function strengthProfile(sets: SetRow[], bodyweightKg: number | null, sex
 
 /** Push On's own level names. */
 export const LEVELS = [
-  { name: 'Untrained', min: 0, color: '#2a3648' },
-  { name: 'Rookie', min: 1, color: '#64748b' },
-  { name: 'Builder', min: 20, color: '#38bdf8' },
-  { name: 'Solid', min: 40, color: '#4ade80' },
+  // Colors from the Push On design direction. The level name is always shown with the color.
+  { name: 'Untrained', min: 0, color: '#64748b' },
+  { name: 'Rookie', min: 1, color: '#38bdf8' },
+  { name: 'Builder', min: 20, color: '#22c55e' },
+  { name: 'Solid', min: 40, color: '#a3d977' },
   { name: 'Strong', min: 60, color: '#facc15' },
   { name: 'Powerhouse', min: 80, color: '#fb923c' },
-  { name: 'Peak', min: 95, color: '#ef4444' },
+  { name: 'Peak', min: 95, color: '#f472b6' },
 ] as const
 
 export function levelFor(score: number) {
@@ -248,4 +249,9 @@ export function crewPlace(myScore: number, allScores: number[]): { place: number
   const ranked = allScores.filter((s) => s > 0)
   if (myScore <= 0) return { place: 0, of: ranked.length }
   return { place: ranked.filter((s) => s > myScore + 1e-9).length + 1, of: ranked.length }
+}
+
+/** The level of a single workout: its best-scoring lift. 0 when nothing in it can be scored. */
+export function workoutScore(sets: SetRow[], bodyweightKg: number | null, sex: Sex | null): number {
+  return strengthProfile(sets, bodyweightKg, sex).exercises[0]?.score ?? 0
 }
