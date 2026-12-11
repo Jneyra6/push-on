@@ -23,7 +23,7 @@ const w = (user_id: string, h: number, title: string, sets: SetRow[], notes: str
 const feed: FeedWorkout[] = [
   w('dad', 2, 'Upper body strength', [s('Bench Press', 3, 110, 'kg'), s('Bench Press', 3, 110, 'kg', 2), s('Barbell Row', 8, 80, 'kg'), s('Shrug', 10, 140, 'kg')], 'Felt strong today. New bench PR!'),
   w('sam', 5, 'Lower body focus', [s('Squat', 5, 155), s('Hip Thrust', 8, 225), s('Romanian Deadlift', 8, 135), s('Lunge', 12, 45)], 'Legs are cooked. Good session!'),
-  w('me', 26, 'Push day', [s('Bench Press', 5, 205), s('Bench Press', 5, 205, 'lb', 2), s('Overhead Press', 5, 115), s('Dumbbell Curl', 10, 35)]),
+  w('me', 26, 'Push day', [s('Bench Press', 5, 205), s('Bench Press', 5, 205, 'lb', 2), s('Incline Dumbbell Press', 8, 60), s('Overhead Press', 5, 115), s('Dumbbell Curl', 10, 35)]),
   w('me', 50, 'Lower body', [s('Squat', 5, 275), s('Deadlift', 3, 365), s('Calf Raise', 12, 180)]),
   w('me', 74, 'Pull day', [s('Pull-up', 12, null), s('Lat Pulldown', 10, 150), s('Zumba', 1, null)]),
   w('kai', 30, 'First workout', [s('Bench Press', 5, 135)]),

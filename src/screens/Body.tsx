@@ -4,7 +4,8 @@ import { ChartIcon, CloseIcon, CrownIcon, DumbbellIcon, TrophyIcon } from '../co
 import { Avatar, LevelPill, ScoreBar } from '../components/ui'
 import type { CrewMember } from '../lib/supabase'
 import {
-  crewPlace, levelFor, LEVELS, MUSCLE_LABEL, MUSCLES, type Muscle, type StrengthProfile,
+  crewPlace, isSection, levelFor, LEVELS, MUSCLE_LABEL, MUSCLE_OF_SECTION, MUSCLES, regionLabel, regionScore,
+  SECTION_LABEL, SECTIONS_OF, type Muscle, type Region, type Section, type StrengthProfile,
 } from '../lib/strength'
 import { formatWeight, type SetRow } from '../lib/workout'
 
@@ -19,7 +20,7 @@ export function Body({ crew, profiles, myId, onAddBodyweight }: {
   onAddBodyweight: () => void
 }) {
   const [personId, setPersonId] = useState(myId)
-  const [selected, setSelected] = useState<{ muscle: Muscle; view: View; at: Point } | null>(null)
+  const [selected, setSelected] = useState<{ region: Region; view: View; at: Point } | null>(null)
   const [showAll, setShowAll] = useState(false)
   const all = useMemo(() => [...profiles.values()], [profiles])
 
@@ -29,7 +30,7 @@ export function Body({ crew, profiles, myId, onAddBodyweight }: {
   const isMe = person.id === myId
   const overallLevel = levelFor(profile.overall)
   const overallPlace = crewPlace(profile.overall, all.map((p) => p.overall))
-  const sel = selected ? profile.muscles[selected.muscle] : null
+  const sel = selected ? (isSection(selected.region) ? profile.sections[selected.region] : profile.muscles[selected.region]) : null
   // Put the card over the other figure, so the tapped one stays visible.
   const cardSide = selected?.view === 'back' ? 'left' : 'right'
   const pointerTo = { x: 400 * (cardSide === 'right' ? 1 - CARD_WIDTH : CARD_WIDTH), y: 422 * CARD_TOP + 22 }
@@ -79,10 +80,10 @@ export function Body({ crew, profiles, myId, onAddBodyweight }: {
 
       <div className="map-wrap" onClick={() => setSelected(null)}>
         <BodyMap
-          selected={selected?.muscle ?? null}
-          onSelect={(muscle, view, at) =>
-            setSelected(selected?.muscle === muscle && selected.view === view ? null : { muscle, view, at })}
-          colorFor={(m) => levelFor(profile.muscles[m].score).color}
+          selected={selected?.region ?? null}
+          onSelect={(region, view, at) =>
+            setSelected(selected?.region === region && selected.view === view ? null : { region, view, at })}
+          colorFor={(r) => levelFor(regionScore(profile, r)).color}
           pointer={selected ? { from: selected.at, to: pointerTo } : null}
         />
         {selected && sel && (
@@ -91,7 +92,7 @@ export function Body({ crew, profiles, myId, onAddBodyweight }: {
             <button className="card-close" aria-label="Close" onClick={() => setSelected(null)}>
               <CloseIcon size={16} />
             </button>
-            <h3>{MUSCLE_LABEL[selected.muscle]}</h3>
+            <h3>{regionLabel(selected.region)}</h3>
             <div className="level-word" style={{ color: levelFor(sel.score).color }}>{levelFor(sel.score).name}</div>
             <ScoreBar score={sel.score} />
             <div className="small"><strong className="num">{Math.round(sel.score)}</strong> <span className="muted">/ 100</span></div>
@@ -105,7 +106,8 @@ export function Body({ crew, profiles, myId, onAddBodyweight }: {
                 </div>
               </div>
             ) : <p className="muted small">No scored lifts yet.</p>}
-            <CrewLine place={crewPlace(sel.score, all.map((p) => p.muscles[selected.muscle].score))} />
+            {isSection(selected.region) && <PartOf section={selected.region} profile={profile} />}
+            <CrewLine place={crewPlace(sel.score, all.map((p) => regionScore(p, selected.region)))} />
           </section>
         )}
       </div>
@@ -122,17 +124,14 @@ export function Body({ crew, profiles, myId, onAddBodyweight }: {
         </div>
         <ul className="muscle-list">
           {(showAll ? ranked : ranked.slice(0, 6)).map((m) => {
-            const s = profile.muscles[m].score
-            return (
-              <li key={m}>
-                <span className="muscle-name">{MUSCLE_LABEL[m]}</span>
-                <ScoreBar score={s} />
-                <span className="muscle-score">
-                  <span><strong className="num">{Math.round(s)}</strong><span className="muted"> / 100</span></span>
-                  <em style={{ color: levelFor(s).color }}>{levelFor(s).name}</em>
-                </span>
-              </li>
-            )
+            const parts = (SECTIONS_OF as Partial<Record<Muscle, readonly Section[]>>)[m] ?? []
+            return [
+              <ScoreRow key={m} label={MUSCLE_LABEL[m]} score={profile.muscles[m].score} />,
+              ...parts.map((sec) => (
+                <ScoreRow key={sec} sub label={SECTION_LABEL[sec].replace(/ (chest|glutes)$/, '')}
+                  score={profile.sections[sec].score} />
+              )),
+            ]
           })}
         </ul>
       </section>
@@ -162,6 +161,31 @@ export function Body({ crew, profiles, myId, onAddBodyweight }: {
         </p>
       )}
     </main>
+  )
+}
+
+function ScoreRow({ label, score, sub }: { label: string; score: number; sub?: boolean }) {
+  return (
+    <li className={sub ? 'sub' : undefined}>
+      <span className="muscle-name">{label}</span>
+      <ScoreBar score={score} />
+      <span className="muscle-score">
+        <span><strong className="num">{Math.round(score)}</strong><span className="muted"> / 100</span></span>
+        <em style={{ color: levelFor(score).color }}>{levelFor(score).name}</em>
+      </span>
+    </li>
+  )
+}
+
+/** For a section: how the whole muscle stands, since it's the average of its sections. */
+function PartOf({ section, profile }: { section: Section; profile: StrengthProfile }) {
+  const m = MUSCLE_OF_SECTION[section]
+  const score = profile.muscles[m].score
+  return (
+    <p className="muted small">
+      {MUSCLE_LABEL[m]} overall: <strong style={{ color: levelFor(score).color }}>{Math.round(score)}</strong>
+      {' '}(average of its sections)
+    </p>
   )
 }
 

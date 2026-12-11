@@ -78,10 +78,26 @@ describe('strengthProfile', () => {
   it('keeps the best set per exercise', () => {
     expect(p.exercises.find((e) => e.exercise === 'Bench Press')?.score).toBeCloseTo(60)
   })
-  it('chest comes from bench at full strength; triceps get a share', () => {
-    expect(p.muscles.chest.score).toBeCloseTo(60)
-    expect(p.muscles.chest.from?.exercise).toBe('Bench Press')
+  it('flat bench hits the middle chest hardest; triceps get a share', () => {
+    expect(p.sections.mid_chest.score).toBeCloseTo(60)
+    expect(p.sections.upper_chest.score).toBeCloseTo(42)
+    expect(p.sections.lower_chest.score).toBeCloseTo(48)
     expect(p.muscles.triceps.score).toBeCloseTo(36)
+  })
+  it('chest is the average of its three sections', () => {
+    expect(p.muscles.chest.score).toBeCloseTo((60 + 42 + 48) / 3)
+    expect(p.muscles.chest.from?.exercise).toBe('Bench Press')
+  })
+  it('incline and decline fill in the upper and lower chest', () => {
+    const q = strengthProfile([...sets, set('Incline Bench Press', 1, 170), set('Decline Bench Press', 1, 210)], BW, 'male')
+    expect(q.sections.upper_chest.from?.exercise).toBe('Incline Bench Press')
+    expect(q.sections.lower_chest.from?.exercise).toBe('Decline Bench Press')
+    expect(q.muscles.chest.score).toBeGreaterThan(p.muscles.chest.score)
+  })
+  it('hip abduction works the upper glutes more than the lower', () => {
+    const q = strengthProfile([set('Hip Abduction', 10, 150)], BW, 'male')
+    expect(q.sections.upper_glutes.score).toBeGreaterThan(q.sections.lower_glutes.score)
+    expect(q.muscles.glutes.score).toBeCloseTo((q.sections.upper_glutes.score + q.sections.lower_glutes.score) / 2)
   })
   it('a muscle takes the best of its exercises', () => {
     // Biceps: pull-up 60 × 0.6 = 36 is the only source.

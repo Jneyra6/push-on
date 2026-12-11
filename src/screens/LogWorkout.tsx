@@ -6,7 +6,7 @@ import { EXERCISE_NAMES, workoutScore, type Sex } from '../lib/strength'
 import { draftToSetRows, type DraftExercise, type SetRow, type Unit } from '../lib/workout'
 
 // Exercises the Body tab can score come first; a few cardio/core moves are logged but not scored.
-const COMMON = [...EXERCISE_NAMES, 'Lunge', 'Plank', 'Run', 'Bike']
+const COMMON = [...new Set([...EXERCISE_NAMES, 'Plank', 'Run', 'Bike'])]
 
 let nextKey = 1
 const key = () => String(nextKey++)

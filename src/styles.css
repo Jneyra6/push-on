@@ -324,3 +324,10 @@ label { display: grid; gap: 6px; color: var(--muted); font-size: 0.85rem; }
 
 
 .secondary.small { width: auto; padding: 8px 12px; font-size: 0.9rem; }
+
+/* Chest and glute sections in the breakdown */
+.muscle-list li.sub { margin-top: -4px; }
+.muscle-list li.sub .muscle-name { font-size: 0.76rem; color: var(--muted); font-weight: 600; padding-left: 12px; position: relative; }
+.muscle-list li.sub .muscle-name::before { content: ''; position: absolute; left: 3px; top: 50%; width: 6px; border-top: 1px solid var(--line); }
+.muscle-list li.sub .bar { height: 6px; }
+.muscle-list li.sub .muscle-score strong { font-size: 0.8rem; }

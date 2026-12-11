@@ -1,45 +1,55 @@
 import { Fragment, type MouseEvent as ReactMouseEvent } from 'react'
-import type { Muscle } from '../lib/strength'
+import { regionLabel, type Region } from '../lib/strength'
 import { BACK, BACK_OUTLINE, FRONT, FRONT_OUTLINE, type MusclePath } from './figure'
 
 // The figure itself (outline and muscle shapes) lives in figure.ts, written by ChatGPT as Push On's designer.
 type Part = MusclePath
 
+const regionOf = (p: Part): Region => p.section ?? p.muscle
+const clipId = (c: [number, number]) => `band-${c[0]}-${c[1]}`.replace(/\./g, '_')
+const CLIPS = [...new Map([...FRONT, ...BACK].flatMap((p) => (p.clip ? [[clipId(p.clip), p.clip] as const] : []))).values()]
+
 export type View = 'front' | 'back'
 export interface Point { x: number; y: number }
 
 export function BodyMap({ colorFor, selected, onSelect, pointer }: {
-  colorFor: (m: Muscle) => string
-  selected: Muscle | null
-  /** Called with the tapped muscle, which view it was tapped in, and where (in map units, 400 × 422). */
-  onSelect: (m: Muscle, view: View, at: Point) => void
+  /** Color for a muscle or a section of one (upper chest, lower glutes…). */
+  colorFor: (r: Region) => string
+  /** A muscle (highlights all its sections) or one section. */
+  selected: Region | null
+  /** Called with the tapped muscle or section, which view it was tapped in, and where (in map units, 400 × 422). */
+  onSelect: (r: Region, view: View, at: Point) => void
   /** Optional leader line from the selected muscle to its detail card. */
   pointer?: { from: Point; to: Point } | null
 }) {
   function tap(e: ReactMouseEvent<SVGPathElement> | null, el: SVGPathElement, p: Part, view: View) {
     e?.stopPropagation()
     const b = el.getBBox()
-    onSelect(p.muscle, view, { x: b.x + b.width / 2 + (view === 'back' ? 200 : 0), y: b.y + b.height / 2 })
+    // A banded section only shows part of its shape, so point at the middle of the band.
+    const y = p.clip ? (Math.max(p.clip[0], b.y) + Math.min(p.clip[1], b.y + b.height)) / 2 : b.y + b.height / 2
+    onSelect(regionOf(p), view, { x: b.x + b.width / 2 + (view === 'back' ? 200 : 0), y })
   }
 
-  // Only the first shape of each muscle in a view takes keyboard focus; the rest are for touch.
+  // Only the first shape of each region in a view takes keyboard focus; the rest are for touch.
   const drawn = (parts: Part[], view: View) => {
-    const seen = new Set<Muscle>()
+    const seen = new Set<Region>()
     return parts.map((p, i) => {
-      const first = !seen.has(p.muscle)
-      seen.add(p.muscle)
+      const region = regionOf(p)
+      const first = !seen.has(region)
+      seen.add(region)
+      const clipPath = p.clip ? `url(#${clipId(p.clip)})` : undefined
       return (
         <Fragment key={i}>
-          <path d={p.d} fill={colorFor(p.muscle)}
-            className={`muscle${selected === p.muscle ? ' selected' : ''}`}
-            role="button" tabIndex={first ? 0 : -1} aria-label={first ? p.muscle : undefined}
+          <path d={p.d} fill={colorFor(region)} clipPath={clipPath}
+            className={`muscle${selected === region || selected === p.muscle ? ' selected' : ''}`}
+            role="button" tabIndex={first ? 0 : -1} aria-label={first ? regionLabel(region) : undefined}
             aria-hidden={first ? undefined : true}
             onClick={(e) => tap(e, e.currentTarget, p, view)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(null, e.currentTarget, p, view) }
             }} />
           {/* Soft light from the top left, so the flat shapes read as muscle. */}
-          <path d={p.d} fill="url(#sheen)" className="sheen" />
+          <path d={p.d} fill="url(#sheen)" className="sheen" clipPath={clipPath} />
         </Fragment>
       )
     })
@@ -61,6 +71,9 @@ export function BodyMap({ colorFor, selected, onSelect, pointer }: {
           <stop offset="0.5" stopColor="#fff" stopOpacity="0" />
           <stop offset="1" stopColor="#000" stopOpacity="0.28" />
         </linearGradient>
+        {CLIPS.map((c) => (
+          <clipPath key={clipId(c)} id={clipId(c)}><rect x={0} y={c[0]} width={200} height={c[1] - c[0]} /></clipPath>
+        ))}
       </defs>
       {figure(FRONT, FRONT_OUTLINE, 'front', 'FRONT')}
       {figure(BACK, BACK_OUTLINE, 'back', 'BACK')}
