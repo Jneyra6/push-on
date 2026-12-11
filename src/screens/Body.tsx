@@ -5,7 +5,7 @@ import { Avatar, LevelPill, ScoreBar } from '../components/ui'
 import type { CrewMember } from '../lib/supabase'
 import {
   crewPlace, isSection, levelFor, LEVELS, MUSCLE_LABEL, MUSCLE_OF_SECTION, MUSCLES, regionLabel, regionScore,
-  SECTION_LABEL, SECTIONS_OF, type Muscle, type Region, type Section, type StrengthProfile,
+  SECTION_SHORT, SECTIONS_OF, type Muscle, type Region, type Section, type StrengthProfile,
 } from '../lib/strength'
 import { formatWeight, type SetRow } from '../lib/workout'
 
@@ -128,7 +128,7 @@ export function Body({ crew, profiles, myId, onAddBodyweight }: {
             return [
               <ScoreRow key={m} label={MUSCLE_LABEL[m]} score={profile.muscles[m].score} />,
               ...parts.map((sec) => (
-                <ScoreRow key={sec} sub label={SECTION_LABEL[sec].replace(/ (chest|glutes)$/, '')}
+                <ScoreRow key={sec} sub label={SECTION_SHORT[sec]}
                   score={profile.sections[sec].score} />
               )),
             ]

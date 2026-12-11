@@ -1,12 +1,14 @@
 import { Fragment, type MouseEvent as ReactMouseEvent } from 'react'
 import { regionLabel, type Region } from '../lib/strength'
-import { BACK, BACK_OUTLINE, FRONT, FRONT_OUTLINE, type MusclePath } from './figure'
+import { BACK, BACK_OUTLINE, FRONT, FRONT_OUTLINE, type Clip, type MusclePath } from './figure'
 
 // The figure itself (outline and muscle shapes) lives in figure.ts, written by ChatGPT as Push On's designer.
 type Part = MusclePath
 
 const regionOf = (p: Part): Region => p.section ?? p.muscle
-const clipId = (c: [number, number]) => `band-${c[0]}-${c[1]}`.replace(/\./g, '_')
+const clipId = (c: Clip) => `clip-${c.join('-')}`.replace(/\./g, '_')
+/** A clip as a box: [left, top, right, bottom]. A two-number clip is a full-width band. */
+const clipBox = (c: Clip): [number, number, number, number] => (c.length === 2 ? [0, c[0], 200, c[1]] : c)
 const CLIPS = [...new Map([...FRONT, ...BACK].flatMap((p) => (p.clip ? [[clipId(p.clip), p.clip] as const] : []))).values()]
 
 export type View = 'front' | 'back'
@@ -25,9 +27,11 @@ export function BodyMap({ colorFor, selected, onSelect, pointer }: {
   function tap(e: ReactMouseEvent<SVGPathElement> | null, el: SVGPathElement, p: Part, view: View) {
     e?.stopPropagation()
     const b = el.getBBox()
-    // A banded section only shows part of its shape, so point at the middle of the band.
-    const y = p.clip ? (Math.max(p.clip[0], b.y) + Math.min(p.clip[1], b.y + b.height)) / 2 : b.y + b.height / 2
-    onSelect(regionOf(p), view, { x: b.x + b.width / 2 + (view === 'back' ? 200 : 0), y })
+    // A clipped section only shows part of its shape, so point at the middle of the part that shows.
+    const [x0, y0, x1, y1] = p.clip ? clipBox(p.clip) : [-Infinity, -Infinity, Infinity, Infinity]
+    const x = (Math.max(x0, b.x) + Math.min(x1, b.x + b.width)) / 2
+    const y = (Math.max(y0, b.y) + Math.min(y1, b.y + b.height)) / 2
+    onSelect(regionOf(p), view, { x: x + (view === 'back' ? 200 : 0), y })
   }
 
   // Only the first shape of each region in a view takes keyboard focus; the rest are for touch.
@@ -72,7 +76,9 @@ export function BodyMap({ colorFor, selected, onSelect, pointer }: {
           <stop offset="1" stopColor="#000" stopOpacity="0.28" />
         </linearGradient>
         {CLIPS.map((c) => (
-          <clipPath key={clipId(c)} id={clipId(c)}><rect x={0} y={c[0]} width={200} height={c[1] - c[0]} /></clipPath>
+          <clipPath key={clipId(c)} id={clipId(c)}>
+            <rect x={clipBox(c)[0]} y={clipBox(c)[1]} width={clipBox(c)[2] - clipBox(c)[0]} height={clipBox(c)[3] - clipBox(c)[1]} />
+          </clipPath>
         ))}
       </defs>
       {figure(FRONT, FRONT_OUTLINE, 'front', 'FRONT')}

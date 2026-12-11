@@ -94,6 +94,24 @@ describe('strengthProfile', () => {
     expect(q.sections.lower_chest.from?.exercise).toBe('Decline Bench Press')
     expect(q.muscles.chest.score).toBeGreaterThan(p.muscles.chest.score)
   })
+  it('pressing builds front delts; lateral raises side delts; rows rear delts', () => {
+    const press = strengthProfile([set('Overhead Press', 1, 160)], BW, 'male')
+    expect(press.sections.front_delts.score).toBeGreaterThan(press.sections.side_delts.score)
+    const raise = strengthProfile([set('Lateral Raise', 10, 30)], BW, 'male')
+    expect(raise.sections.side_delts.score).toBeGreaterThan(raise.sections.front_delts.score)
+    const row = strengthProfile([set('Barbell Row', 5, 185)], BW, 'male')
+    expect(row.sections.rear_delts.score).toBeGreaterThan(0)
+    expect(row.sections.front_delts.score).toBe(0)
+  })
+  it('pull-ups build the lats but not the lower back; deadlifts build the lower back', () => {
+    expect(p.sections.lats_main.score).toBeCloseTo(60)
+    const dl = strengthProfile([set('Deadlift', 1, 400)], BW, 'male')
+    expect(dl.sections.lower_back.score).toBeGreaterThan(dl.sections.lats_main.score)
+  })
+  it('russian twists hit the obliques hardest', () => {
+    const q = strengthProfile([set('Russian Twist', 40, null)], BW, 'male')
+    expect(q.sections.obliques.score).toBeGreaterThan(q.sections.upper_abs.score)
+  })
   it('hip abduction works the upper glutes more than the lower', () => {
     const q = strengthProfile([set('Hip Abduction', 10, 150)], BW, 'male')
     expect(q.sections.upper_glutes.score).toBeGreaterThan(q.sections.lower_glutes.score)

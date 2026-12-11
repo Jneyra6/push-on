@@ -25,7 +25,7 @@ const feed: FeedWorkout[] = [
   w('sam', 5, 'Lower body focus', [s('Squat', 5, 155), s('Hip Thrust', 8, 225), s('Romanian Deadlift', 8, 135), s('Lunge', 12, 45)], 'Legs are cooked. Good session!'),
   w('me', 26, 'Push day', [s('Bench Press', 5, 205), s('Bench Press', 5, 205, 'lb', 2), s('Incline Dumbbell Press', 8, 60), s('Overhead Press', 5, 115), s('Dumbbell Curl', 10, 35)]),
   w('me', 50, 'Lower body', [s('Squat', 5, 275), s('Deadlift', 3, 365), s('Calf Raise', 12, 180)]),
-  w('me', 74, 'Pull day', [s('Pull-up', 12, null), s('Lat Pulldown', 10, 150), s('Zumba', 1, null)]),
+  w('me', 74, 'Pull day', [s('Pull-up', 12, null), s('Lat Pulldown', 10, 150), s('Face Pull', 12, 60), s('Lateral Raise', 12, 20), s('Zumba', 1, null)]),
   w('kai', 30, 'First workout', [s('Bench Press', 5, 135)]),
   w('sam', 52, 'Upper', [s('Push-up', 20, null), s('Lat Pulldown', 10, 90)]),
   w('dad', 60, 'Legs', [s('Leg Press', 10, 220, 'kg'), s('Sit-up', 30, null)]),
