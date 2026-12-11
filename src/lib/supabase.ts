@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import config from '../../supabase/public-config.json'
 import type { Sex } from './strength'
 import type { SetRow, Unit } from './workout'
+import type { Plan, RoutineItem } from './routines'
 
 /** Public project URL and publishable key; privacy comes from the row level security rules in supabase/schema.sql. */
 export const supabase = createClient(config.url, config.publishableKey, {
@@ -37,6 +38,28 @@ export interface FeedWorkout {
   notes: string | null
   profiles: Pick<Profile, 'display_name' | 'avatar_emoji'> | null
   workout_sets: SetRow[]
+  /** Set when the workout followed a saved workout or a course session (needs database update 003). */
+  routine_id?: string | null
+  course_id?: string | null
+  course_day?: number | null
+}
+
+/** The course someone is following. */
+export interface Enrollment {
+  user_id: string
+  course_id: string
+  started_at: string
+}
+
+/** Everything that saves training data. The real app talks to Supabase; the local demo keeps it in memory. */
+export interface TrainingApi {
+  /** False until database update 003 has been run: saved workouts and courses can't be stored yet. */
+  ready: boolean
+  saveWorkout(w: { title: string; notes: string | null; rows: SetRow[]; plan: Plan | null }): Promise<void>
+  saveRoutine(r: { id?: string; name: string; items: RoutineItem[] }): Promise<void>
+  deleteRoutine(id: string): Promise<void>
+  /** Start (or switch to) a course; null leaves the current one. */
+  setCourse(courseId: string | null): Promise<void>
 }
 
 /** Turn Supabase/Postgres errors into something a family member can act on. */

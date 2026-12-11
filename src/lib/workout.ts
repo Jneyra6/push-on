@@ -1,4 +1,5 @@
 /** Pure helpers for workouts: no Supabase or React here, so they are easy to test. */
+import { trackingOf } from './exercises'
 
 export type Unit = 'lb' | 'kg'
 
@@ -14,7 +15,11 @@ export interface SetRow {
 export interface DraftExercise {
   key: string
   name: string
-  sets: { key: string; reps: string; weight: string }[]
+  /** targetReps/targetWeight are what the plan suggests (shown as hints); done = ticked off. */
+  sets: { key: string; reps: string; weight: string; targetReps?: string; targetWeight?: string; done?: boolean }[]
+  /** From a plan: rest after each set (seconds) and the target, e.g. "3 × 8-12". */
+  rest?: number
+  target?: string
 }
 
 /** Local calendar day as YYYY-MM-DD (not UTC, so a late-night workout counts for the right day). */
@@ -68,10 +73,14 @@ export function summarizeSets(sets: SetRow[]): string {
   const weights = sets.map((s) => s.weight).filter((w): w is number => w != null && w > 0)
   const unit = sets[0]?.unit ?? 'lb'
   const anyReps = reps.some((r) => r != null)
+  const tracking = trackingOf(sets[0]?.exercise ?? '')
+  // Timed moves store seconds (or minutes for cardio) in the reps column.
+  const per = tracking === 'time' ? ' s' : tracking === 'minutes' ? ' min' : ''
   let text: string
   if (!anyReps) text = `${sets.length} ${sets.length === 1 ? 'set' : 'sets'}`
-  else if (reps.every((r) => r === reps[0])) text = `${sets.length} × ${reps[0]}`
-  else text = `${reps.map((r) => r ?? '–').join(', ')} reps`
+  else if (tracking === 'minutes') text = `${reps.reduce<number>((n, r) => n + (r ?? 0), 0)} min`
+  else if (reps.every((r) => r === reps[0])) text = `${sets.length} × ${reps[0]}${per}`
+  else text = `${reps.map((r) => r ?? '–').join(', ')}${per || ' reps'}`
   if (weights.length) {
     const top = Math.max(...weights)
     const same = weights.every((w) => w === top)

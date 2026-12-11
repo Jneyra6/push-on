@@ -58,6 +58,15 @@ export const ScaleIcon = (p: P) => (
 export const TrashIcon = (p: P) => <Icon {...p}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></Icon>
 
 /** The Push On mark: a dumbbell with a lightning bolt through it. */
+export const CheckIcon = (p: P) => <Icon {...p} strokeWidth={3}><path d="M5 12.5l4.5 4.5L19 7.5" /></Icon>
+export const SearchIcon = (p: P) => <Icon {...p}><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></Icon>
+export const PlayIcon = (p: P) => <Icon {...p}><path d="M8 5.5v13l10.5-6.5L8 5.5Z" fill="currentColor" /></Icon>
+export const BookIcon = (p: P) => <Icon {...p}><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15ZM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5" /></Icon>
+export const RouteIcon = (p: P) => <Icon {...p}><circle cx="6" cy="19" r="2.5" /><circle cx="18" cy="5" r="2.5" /><path d="M8.5 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5" /></Icon>
+export const CopyIcon = (p: P) => <Icon {...p}><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></Icon>
+export const ArrowUpIcon = (p: P) => <Icon {...p}><path d="M12 19V5M6 11l6-6 6 6" /></Icon>
+export const ArrowDownIcon = (p: P) => <Icon {...p}><path d="M12 5v14M6 13l6 6 6-6" /></Icon>
+
 export function Logo({ size = 30 }: { size?: number }) {
   return (
     <svg width={size * 1.4} height={size} viewBox="0 0 42 30" aria-hidden="true">

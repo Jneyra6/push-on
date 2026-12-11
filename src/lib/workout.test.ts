@@ -113,3 +113,11 @@ describe('timeAgo', () => {
     expect(timeAgo(new Date(2026, 11, 10, 9, 0), now)).toBe('Yesterday')
   })
 })
+
+describe('summaries for timed moves', () => {
+  it('shows seconds for holds and total minutes for cardio', () => {
+    const row = (exercise: string, reps: number, n: number) => ({ exercise, set_number: n, reps, weight: null, unit: 'lb' as const })
+    expect(summarizeSets([row('Plank', 45, 1), row('Plank', 45, 2)])).toBe('2 × 45 s')
+    expect(summarizeSets([row('Run', 20, 1)])).toBe('20 min')
+  })
+})

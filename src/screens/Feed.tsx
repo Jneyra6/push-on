@@ -1,5 +1,6 @@
+import { courseSession, findCourse } from '../lib/courses'
 import { useMemo } from 'react'
-import { DumbbellIcon, FeedIcon, NoteIcon, TrashIcon, TrophyIcon } from '../components/Icons'
+import { CalendarIcon, DumbbellIcon, FeedIcon, NoteIcon, TrashIcon, TrophyIcon } from '../components/Icons'
 import { Avatar, LevelPill, PlaceBadge } from '../components/ui'
 import type { FeedWorkout } from '../lib/supabase'
 import { groupSets, summarizeSets, timeAgo, workoutsThisWeek } from '../lib/workout'
@@ -94,6 +95,7 @@ export function WorkoutCard({ workout: w, score, onDelete }: {
   onDelete?: () => void
 }) {
   const when = new Date(w.performed_at)
+  const course = findCourse(w.course_id)
   return (
     <article className="card workout">
       <header className="row">
@@ -110,6 +112,9 @@ export function WorkoutCard({ workout: w, score, onDelete }: {
         <h3 className="row"><DumbbellIcon size={20} className="muted" /> {w.title}</h3>
         {score > 0 && <LevelPill score={score} small />}
       </div>
+      {course && w.course_day != null && (
+        <p className="plan-tag small"><CalendarIcon size={14} /> {courseSession(course, w.course_day).subtitle?.replace(' (lighter week)', '')}</p>
+      )}
       <ul className="exercises">
         {groupSets(w.workout_sets).map((g) => (
           <li key={g.exercise}><span>{g.exercise}</span><span className="num">{summarizeSets(g.sets)}</span></li>

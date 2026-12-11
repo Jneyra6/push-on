@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import {
-  friendlyError, PROFILE_FIELDS, supabase, type CrewMember, type FeedWorkout, type Group,
+  friendlyError, PROFILE_FIELDS, supabase, type CrewMember, type Enrollment, type FeedWorkout, type Group,
+  type TrainingApi,
 } from './lib/supabase'
+import type { Plan, Routine } from './lib/routines'
+import { Train } from './screens/Train'
 import type { SetRow } from './lib/workout'
 import { AuthScreen } from './screens/AuthScreen'
 import { Body } from './screens/Body'
@@ -17,8 +20,13 @@ import { strengthProfile, toKg, workoutScore, type Sex, type StrengthProfile } f
 
 type Tab = 'body' | 'feed' | 'new' | 'log' | 'me'
 
-const WORKOUT_FIELDS =
+const BASE_FIELDS =
   'id, user_id, title, performed_at, notes, profiles(display_name, avatar_emoji), workout_sets(exercise, set_number, reps, weight, unit)'
+/** The extra columns from database update 003. */
+const PLAN_FIELDS = ', routine_id, course_id, course_day'
+/** Postgres/PostgREST "that column or table doesn't exist": update 003 hasn't been run yet. */
+const isMissingUpdate = (e: { code?: string; message?: string } | null) =>
+  !!e && (e.code === '42703' || e.code === '42P01' || e.code === 'PGRST205' || /routine|course_/.test(e.message ?? ''))
 
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
@@ -54,18 +62,33 @@ function SignedIn({ userId }: { userId: string }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [addingGroup, setAddingGroup] = useState(false)
+  const [routines, setRoutines] = useState<Routine[]>([])
+  const [enrollments, setEnrollments] = useState<Enrollment[]>([])
+  // Until database update 003 is run, load workouts without its columns and keep training features read-only.
+  const updated = useRef(true)
+  const [ready, setReady] = useState(true)
 
   const load = useCallback(async () => {
     setLoading(true)
     setError(null)
-    const [c, g, f, m, s] = await Promise.all([
+    const fields = BASE_FIELDS + (updated.current ? PLAN_FIELDS : '')
+    const [c, g, f, m, s, r, e] = await Promise.all([
       supabase.from('profiles').select(PROFILE_FIELDS),
       supabase.from('group_members').select('groups(id, name, invite_code, created_by)').eq('user_id', userId),
-      supabase.from('workouts').select(WORKOUT_FIELDS).order('performed_at', { ascending: false }).limit(100),
-      supabase.from('workouts').select(WORKOUT_FIELDS).eq('user_id', userId)
+      supabase.from('workouts').select(fields).order('performed_at', { ascending: false }).limit(100),
+      supabase.from('workouts').select(fields).eq('user_id', userId)
         .order('performed_at', { ascending: false }).limit(366),
       loadAllSets(),
+      supabase.from('routines').select('id, user_id, name, items, updated_at').order('updated_at', { ascending: false }),
+      supabase.from('course_enrollments').select('user_id, course_id, started_at'),
     ])
+    if (updated.current && [f.error, m.error, r.error, e.error].some(isMissingUpdate)) {
+      updated.current = false
+      setReady(false)
+      return load()
+    }
+    if (r.data) setRoutines(r.data as Routine[])
+    if (e.data) setEnrollments(e.data as Enrollment[])
     const firstError = c.error ?? g.error ?? f.error ?? m.error ?? s.error
     if (firstError) setError(friendlyError(firstError))
     if (c.data) {
@@ -87,6 +110,47 @@ function SignedIn({ userId }: { userId: string }) {
   }, [userId])
 
   useEffect(() => { load() }, [load])
+
+  const api = useMemo<TrainingApi>(() => ({
+    ready,
+    async saveWorkout({ title, notes, rows, plan }) {
+      const extra = ready && plan
+        ? { routine_id: plan.routineId ?? null, course_id: plan.courseId ?? null, course_day: plan.courseDay ?? null }
+        : {}
+      const { data: workout, error } = await supabase.from('workouts')
+        .insert({ user_id: userId, title, notes, ...extra }).select('id').single()
+      if (error) throw error
+      const { error: setsError } = await supabase.from('workout_sets')
+        .insert(rows.map((row) => ({ ...row, workout_id: workout.id })))
+      if (setsError) {
+        // Don't leave an empty workout behind.
+        await supabase.from('workouts').delete().eq('id', workout.id)
+        throw setsError
+      }
+      await load()
+    },
+    async saveRoutine({ id, name, items }) {
+      const row = { name, items, updated_at: new Date().toISOString() }
+      const { error } = id
+        ? await supabase.from('routines').update(row).eq('id', id)
+        : await supabase.from('routines').insert({ ...row, user_id: userId })
+      if (error) throw error
+      await load()
+    },
+    async deleteRoutine(id) {
+      const { error } = await supabase.from('routines').delete().eq('id', id)
+      if (error) throw error
+      await load()
+    },
+    async setCourse(courseId) {
+      const { error } = courseId
+        ? await supabase.from('course_enrollments')
+          .upsert({ user_id: userId, course_id: courseId, started_at: new Date().toISOString() })
+        : await supabase.from('course_enrollments').delete().eq('user_id', userId)
+      if (error) throw error
+      await load()
+    },
+  }), [ready, userId, load])
 
   const setsByUser = useMemo(() => {
     const map = new Map<string, SetRow[]>()
@@ -111,18 +175,24 @@ function SignedIn({ userId }: { userId: string }) {
   }
   return (
     <AppShell userId={userId} crew={crew!} groups={groups} feed={feed} mine={mine} setsByUser={setsByUser}
+      routines={routines} enrollments={enrollments} api={api}
       loading={loading} error={error} onReload={load} onAddGroup={() => setAddingGroup(true)} />
   )
 }
 
 /** Everything you see once signed in. Takes plain data, so the local demo can show it too. */
-export function AppShell({ userId, crew, groups, feed, mine, setsByUser, loading, error, onReload, onAddGroup }: {
+export function AppShell({
+  userId, crew, groups, feed, mine, setsByUser, routines, enrollments, api, loading, error, onReload, onAddGroup,
+}: {
   userId: string
   crew: CrewMember[]
   groups: Group[]
   feed: FeedWorkout[]
   mine: FeedWorkout[]
   setsByUser: Map<string, SetRow[]>
+  routines: Routine[]
+  enrollments: Enrollment[]
+  api: TrainingApi
   loading: boolean
   error: string | null
   onReload: () => void
@@ -130,6 +200,8 @@ export function AppShell({ userId, crew, groups, feed, mine, setsByUser, loading
 }) {
   const [tab, setTab] = useState<Tab>('body')
   const [editProfile, setEditProfile] = useState(false)
+  /** The workout being logged: null = still choosing on the Train screen; a plan with no items = blank log. */
+  const [plan, setPlan] = useState<Plan | null>(null)
   const profile = crew.find((c) => c.id === userId)!
 
   // Everyone's bodyweight, standards and strength profile, for levels across the app.
@@ -152,7 +224,8 @@ export function AppShell({ userId, crew, groups, feed, mine, setsByUser, loading
   }, [people])
   const overallFor = useCallback((id: string) => profiles.get(id)?.overall ?? 0, [profiles])
 
-  const go = (t: Tab) => { setTab(t); setEditProfile(false); window.scrollTo(0, 0) }
+  const go = (t: Tab) => { setTab(t); setEditProfile(false); setPlan(null); window.scrollTo(0, 0) }
+  const startPlan = (p: Plan) => { setPlan(p); window.scrollTo(0, 0) }
   const me = people.get(userId)!
 
   return (
@@ -173,9 +246,13 @@ export function AppShell({ userId, crew, groups, feed, mine, setsByUser, loading
         <Feed workouts={feed} loading={loading} error={error} onRefresh={onReload} myId={userId}
           overallFor={overallFor} scoreWorkout={scoreWorkout} />
       )}
-      {tab === 'new' && (
-        <LogWorkout userId={userId} bodyweightKg={me.bwKg} sex={me.sex}
-          onSaved={() => { go('body'); onReload() }} onCancel={() => go('body')} />
+      {tab === 'new' && !plan && (
+        <Train userId={userId} crew={crew} routines={routines} enrollments={enrollments} mine={mine} api={api}
+          onStart={startPlan} />
+      )}
+      {tab === 'new' && plan && (
+        <LogWorkout plan={plan} myWorkouts={mine} bodyweightKg={me.bwKg} sex={me.sex} api={api}
+          onSaved={() => go('log')} onCancel={() => { setPlan(null); window.scrollTo(0, 0) }} />
       )}
       {tab === 'log' && (
         <History workouts={mine} scoreWorkout={scoreWorkout} onChanged={onReload} onLogNew={() => go('new')} />
@@ -189,7 +266,7 @@ export function AppShell({ userId, crew, groups, feed, mine, setsByUser, loading
       <nav className="tabs" aria-label="Main">
         <button className={tab === 'body' ? 'on' : ''} onClick={() => go('body')}><BodyIcon />Body</button>
         <button className={tab === 'feed' ? 'on' : ''} onClick={() => go('feed')}><FeedIcon />Feed</button>
-        <button className={`new${tab === 'new' ? ' on' : ''}`} aria-label="Log a workout" onClick={() => go('new')}>
+        <button className={`new${tab === 'new' ? ' on' : ''}`} aria-label="Train" onClick={() => go('new')}>
           <span><PlusIcon size={26} /></span>
         </button>
         <button className={tab === 'log' ? 'on' : ''} onClick={() => go('log')}><LogIcon />Log</button>
